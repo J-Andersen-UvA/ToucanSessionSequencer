@@ -1668,7 +1668,8 @@ FReply SEditingSessionWindow::onBakeAndFinishHandpose()
             bakedAnimation,
             outputPath,
             errorMessage,
-            cancelled))
+            cancelled,
+            GetCurrentConfiguredOutputFolder()))
     {
         if (!cancelled)
         {
