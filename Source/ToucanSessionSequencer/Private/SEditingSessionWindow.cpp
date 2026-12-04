@@ -16,6 +16,7 @@
 #include "EditorAssetLibrary.h"
 #include "UObject/TopLevelAssetPath.h"
 #include "Misc/MessageDialog.h"
+#include "Misc/ScopedSlowTask.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "QueueControls.h"
 #include "Misc/CoreDelegates.h"
@@ -1657,6 +1658,12 @@ FReply SEditingSessionWindow::onBakeAndFinishHandpose()
         return FReply::Handled();
     }
 
+    const FSoftObjectPath sourcePath = queue[currentIndex].Path;
+    FScopedSlowTask progress(
+        3.0f,
+        NSLOCTEXT("ToucanSessionSequencer", "BakeAndFinishProgress", "Bake & Finish"));
+    progress.MakeDialog(false);
+
     UAnimSequence* bakedAnimation = nullptr;
     FString outputPath;
     FString errorMessage;
@@ -1664,6 +1671,9 @@ FReply SEditingSessionWindow::onBakeAndFinishHandpose()
     int32 trimStartFrame = 0;
     int32 trimEndFrame = 0;
     module->getPlaybackRange(trimStartFrame, trimEndFrame);
+    progress.EnterProgressFrame(
+        1.0f,
+        NSLOCTEXT("ToucanSessionSequencer", "BakeAndFinishAnimation", "Baking and saving animation..."));
     if (!module->bakeCurrentAnimation(
             bakedAnimation,
             outputPath,
@@ -1680,6 +1690,9 @@ FReply SEditingSessionWindow::onBakeAndFinishHandpose()
         return FReply::Handled();
     }
 
+    progress.EnterProgressFrame(
+        1.0f,
+        NSLOCTEXT("ToucanSessionSequencer", "BakeAndFinishMetadata", "Saving animation metadata..."));
     if (!FEditingSessionSequencerHelper::createBakedAnimMetadata(
             bakedAnimation,
             trimStartFrame,
@@ -1692,15 +1705,13 @@ FReply SEditingSessionWindow::onBakeAndFinishHandpose()
         return FReply::Handled();
     }
 
-    const FSoftObjectPath sourcePath = queue[currentIndex].Path;
+    progress.EnterProgressFrame(
+        1.0f,
+        NSLOCTEXT("ToucanSessionSequencer", "BakeAndFinishProcessed", "Marking the queue item processed..."));
     FOutputHelper::MarkAssetAsProcessed(sourcePath.ToString());
     FSeqQueue::Get().SetProcessed(sourcePath, true);
     RefreshQueue();
-    FMessageDialog::Open(
-        EAppMsgType::Ok,
-        FText::FromString(FString::Printf(
-            TEXT("Finished HandposeTimeline processing:\n\n%s"),
-            *outputPath)));
+    UE_LOG(LogTemp, Display, TEXT("[ToucanSequencer] Bake & Finish saved: %s"), *outputPath);
 #endif
     return FReply::Handled();
 }
